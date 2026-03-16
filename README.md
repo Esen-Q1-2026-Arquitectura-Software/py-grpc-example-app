@@ -1,6 +1,6 @@
 # gRPC E-Commerce — Real-Time Microservices Showcase
 
-A minimal, production-shaped e-commerce backend that demonstrates all **four gRPC communication patterns** through a FastAPI gateway, four Flask microservices, a MySQL database, and a static frontend — all wired together with Docker Compose.
+A minimal, production-shaped e-commerce backend that demonstrates all **four gRPC communication patterns** through a FastAPI gateway, four pure-gRPC Python microservices, a MySQL database, and a static frontend — all wired together with Docker Compose.
 
 ---
 
@@ -292,7 +292,7 @@ The API will be at `http://localhost:8000` and the OpenAPI docs at `http://local
 | Frontend | Vanilla HTML/CSS/JS, served by nginx |
 | API Gateway | FastAPI + `grpc.aio` (async gRPC) + `sse-starlette` |
 | HTTP client | `httpx` (benchmark endpoint) |
-| Microservices | Python + `grpcio` (thread-pool gRPC server) |
+| Microservices | Pure Python + `grpcio` (thread-pool gRPC server, no HTTP layer) |
 | Database ORM | SQLAlchemy 2.0 + PyMySQL |
 | Database | MySQL 8.0 |
 | Containerisation | Docker Compose (build context: repo root) |
