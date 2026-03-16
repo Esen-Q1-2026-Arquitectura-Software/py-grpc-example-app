@@ -1,0 +1,100 @@
+services:
+
+  # ── Database ─────────────────────────────────────────────────────────────────
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: ecommerce
+      MYSQL_USER: ecom
+      MYSQL_PASSWORD: ecom
+    ports:
+      - "3306:3306"
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  # ── Backend services ──────────────────────────────────────────────────────────
+  be_product:
+    build:
+      context: .
+      dockerfile: be_product/Dockerfile
+    ports:
+      - "50051:50051"
+    environment:
+      DATABASE_URL: mysql+pymysql://ecom:ecom@mysql:3306/ecommerce
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  be_order:
+    build:
+      context: .
+      dockerfile: be_order/Dockerfile
+    ports:
+      - "50052:50052"
+    environment:
+      DATABASE_URL: mysql+pymysql://ecom:ecom@mysql:3306/ecommerce
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  be_inventory:
+    build:
+      context: .
+      dockerfile: be_inventory/Dockerfile
+    ports:
+      - "50053:50053"
+    environment:
+      DATABASE_URL: mysql+pymysql://ecom:ecom@mysql:3306/ecommerce
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  be_analytics:
+    build:
+      context: .
+      dockerfile: be_analytics/Dockerfile
+    ports:
+      - "50054:50054"
+    environment:
+      DATABASE_URL: mysql+pymysql://ecom:ecom@mysql:3306/ecommerce
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  # ── API Gateway ───────────────────────────────────────────────────────────────
+  be_gateway:
+    build:
+      context: .
+      dockerfile: be_gateway/Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      PRODUCT_HOST:   be_product:50051
+      ORDER_HOST:     be_order:50052
+      INVENTORY_HOST: be_inventory:50053
+      ANALYTICS_HOST: be_analytics:50054
+    depends_on:
+      - be_product
+      - be_order
+      - be_inventory
+      - be_analytics
+
+  # ── Frontend ──────────────────────────────────────────────────────────────────
+  fe:
+    build:
+      context: fe
+      dockerfile: Dockerfile
+    ports:
+      - "80:80"
+    depends_on:
+      - be_gateway
+
+volumes:
+  mysql_data:
