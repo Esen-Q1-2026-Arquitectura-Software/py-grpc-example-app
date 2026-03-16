@@ -1,0 +1,47 @@
+syntax = "proto3";
+
+package product;
+
+// ── Service ─────────────────────────────────────────────────────────────────
+service ProductService {
+  // 1. Unary – get single product
+  rpc GetProduct (ProductRequest) returns (ProductResponse);
+
+  // 1. Unary – list all products
+  rpc ListProducts (Empty) returns (ProductList);
+
+  // 1. Unary – create a single product
+  rpc CreateProduct (CreateProductRequest) returns (ProductResponse);
+
+  // 3. Client Streaming – bulk insert (sends N items, gets one summary back)
+  rpc BulkCreateProducts (stream CreateProductRequest) returns (BulkResult);
+}
+
+// ── Messages ─────────────────────────────────────────────────────────────────
+message Empty {}
+
+message ProductRequest {
+  int32 id = 1;
+}
+
+message ProductResponse {
+  int32  id    = 1;
+  string name  = 2;
+  float  price = 3;
+  int32  stock = 4;
+}
+
+message CreateProductRequest {
+  string name  = 1;
+  float  price = 2;
+  int32  stock = 3;
+}
+
+message ProductList {
+  repeated ProductResponse products = 1;
+}
+
+message BulkResult {
+  int32           created_count = 1;
+  repeated string errors        = 2;
+}

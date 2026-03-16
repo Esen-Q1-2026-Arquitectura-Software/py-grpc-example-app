@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package inventory;
+
+// ── Service ─────────────────────────────────────────────────────────────────
+service InventoryService {
+  // 1. Unary – check stock for one product
+  rpc GetInventory (InventoryRequest) returns (InventoryResponse);
+
+  // 1. Unary – update stock for one product
+  rpc UpdateStock (UpdateStockRequest) returns (InventoryResponse);
+
+  // 1. Unary – list all inventory entries
+  rpc ListInventory (Empty) returns (InventoryList);
+}
+
+// ── Messages ─────────────────────────────────────────────────────────────────
+message Empty {}
+
+message InventoryRequest {
+  int32 product_id = 1;
+}
+
+message InventoryResponse {
+  int32  product_id   = 1;
+  string product_name = 2;
+  int32  stock        = 3;
+  int32  reserved     = 4;
+}
+
+message UpdateStockRequest {
+  int32 product_id = 1;
+  int32 stock      = 2;
+}
+
+message InventoryList {
+  repeated InventoryResponse inventory = 1;
+}

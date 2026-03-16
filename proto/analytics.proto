@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+package analytics;
+
+// ── Service ─────────────────────────────────────────────────────────────────
+service AnalyticsService {
+  // 2. Server Streaming – gateway calls once, service streams events back
+  //    Gateway bridges this to SSE for the browser (/stream/dashboard)
+  rpc WatchDashboard (DashboardRequest) returns (stream DashboardEvent);
+
+  // 4. Bidirectional Streaming – client streams order actions,
+  //    service streams status updates back in real time
+  rpc TrackOrders (stream OrderEvent) returns (stream OrderStatus);
+}
+
+// ── Messages ─────────────────────────────────────────────────────────────────
+message DashboardRequest {
+  string filter = 1;  // e.g. "all", "orders", "inventory"
+}
+
+message DashboardEvent {
+  string event_type = 1;  // e.g. "order_placed", "stock_low", "new_product"
+  string payload    = 2;  // JSON string with event details
+  int64  timestamp  = 3;  // Unix millis
+}
+
+message OrderEvent {
+  int32  order_id = 1;
+  string action   = 2;  // e.g. "created", "paid", "shipped", "delivered"
+}
+
+message OrderStatus {
+  int32  order_id = 1;
+  string status   = 2;
+  float  progress = 3;  // 0.0 – 1.0
+}

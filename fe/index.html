@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>gRPC E-Commerce Dashboard</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f0f13;
+      --surface: #1a1a24;
+      --border: #2e2e42;
+      --accent: #7c6af7;
+      --accent2: #4fc3f7;
+      --text: #e2e2ef;
+      --muted: #888899;
+      --success: #4caf7d;
+      --warning: #f0a040;
+      --danger: #e05c5c;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 2rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    header h1 { font-size: 1.25rem; font-weight: 600; }
+    header .badge {
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.7rem;
+      padding: 2px 8px;
+      border-radius: 99px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+    }
+    .gateway-url {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .gateway-url label { font-size: 0.8rem; color: var(--muted); }
+    .gateway-url input {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      width: 220px;
+    }
+
+    nav {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      gap: 0;
+      padding: 0 2rem;
+    }
+    nav button {
+      background: none;
+      border: none;
+      color: var(--muted);
+      padding: 0.75rem 1.25rem;
+      cursor: pointer;
+      font-size: 0.9rem;
+      border-bottom: 2px solid transparent;
+      transition: all 0.15s;
+    }
+    nav button:hover { color: var(--text); }
+    nav button.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    .tab-content { display: none; padding: 2rem; max-width: 1100px; margin: 0 auto; }
+    .tab-content.active { display: block; }
+
+    h2 { font-size: 1.1rem; font-weight: 600; margin-bottom: 1rem; color: var(--accent2); }
+    h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 0.75rem; color: var(--muted); }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem;
+    }
+
+    .form-row { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.75rem; }
+    .form-row label { font-size: 0.8rem; color: var(--muted); }
+    .form-row input, .form-row select {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 10px;
+      border-radius: 6px;
+      font-size: 0.9rem;
+    }
+    .form-row input:focus, .form-row select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    button.btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 8px 18px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.875rem;
+      font-weight: 600;
+      transition: opacity 0.15s;
+    }
+    button.btn:hover { opacity: 0.85; }
+    button.btn.secondary {
+      background: var(--border);
+      color: var(--text);
+    }
+    button.btn.danger { background: var(--danger); }
+    button.btn.success { background: var(--success); }
+
+    .result-box {
+      margin-top: 1rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.75rem;
+      font-size: 0.8rem;
+      font-family: 'Cascadia Code', 'Consolas', monospace;
+      max-height: 220px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+      color: var(--accent2);
+    }
+    .result-box.error { color: var(--danger); }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    th {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      color: var(--muted);
+      font-weight: 600;
+    }
+    td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(124,106,247,0.05); }
+
+    .badge-status {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 99px;
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+    .badge-status.pending  { background: rgba(240,160,64,0.2); color: var(--warning); }
+    .badge-status.done     { background: rgba(76,175,125,0.2); color: var(--success); }
+    .badge-status.error    { background: rgba(224,92,92,0.2);  color: var(--danger); }
+
+    /* Stream feed */
+    #stream-feed {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      height: 380px;
+      overflow-y: auto;
+      font-family: 'Cascadia Code', 'Consolas', monospace;
+      font-size: 0.8rem;
+    }
+    .event-line {
+      padding: 3px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .event-line .ts   { color: var(--muted); }
+    .event-line .type { color: var(--accent); font-weight: 700; }
+    .event-line .data { color: var(--accent2); }
+
+    .stream-controls { display: flex; gap: 0.75rem; align-items: center; margin-bottom: 1rem; }
+
+    /* Benchmark */
+    .bench-row {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.75rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .bench-label { width: 100px; font-size: 0.85rem; color: var(--muted); }
+    .bench-bar-wrap { flex: 1; background: var(--bg); border-radius: 99px; height: 18px; overflow: hidden; }
+    .bench-bar { height: 100%; border-radius: 99px; transition: width 0.5s ease; }
+    .bench-bar.rest  { background: var(--warning); }
+    .bench-bar.grpc  { background: var(--success); }
+    .bench-time { width: 80px; text-align: right; font-size: 0.85rem; font-weight: 700; }
+
+    .spinner {
+      display: inline-block;
+      width: 14px; height: 14px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .empty-state { text-align: center; padding: 2rem; color: var(--muted); font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>gRPC E-Commerce</h1>
+  <span class="badge">LIVE</span>
+  <div class="gateway-url">
+    <label>Gateway URL</label>
+    <input id="gateway-url" value="http://localhost:8000" />
+  </div>
+</header>
+
+<nav>
+  <button class="active" onclick="showTab('products')">Products</button>
+  <button onclick="showTab('orders')">Orders</button>
+  <button onclick="showTab('inventory')">Inventory</button>
+  <button onclick="showTab('dashboard')">Live Dashboard</button>
+  <button onclick="showTab('benchmark')">Benchmark</button>
+</nav>
+
+<!-- ===================== PRODUCTS TAB ===================== -->
+<div id="tab-products" class="tab-content active">
+  <h2>Products</h2>
+  <div class="grid-2">
+
+    <div class="card">
+      <h3>Get Product by ID</h3>
+      <div class="form-row">
+        <label>Product ID</label>
+        <input id="get-product-id" type="number" value="1" min="1" />
+      </div>
+      <button class="btn" onclick="getProduct()">Fetch Product</button>
+      <div id="get-product-result" class="result-box" style="display:none"></div>
+    </div>
+
+    <div class="card">
+      <h3>Create Product</h3>
+      <div class="form-row"><label>Name</label><input id="cp-name" placeholder="e.g. Laptop Pro" /></div>
+      <div class="form-row"><label>Price</label><input id="cp-price" type="number" step="0.01" placeholder="e.g. 999.99" /></div>
+      <div class="form-row"><label>Stock</label><input id="cp-stock" type="number" placeholder="e.g. 50" /></div>
+      <button class="btn" onclick="createProduct()">Create Product</button>
+      <div id="create-product-result" class="result-box" style="display:none"></div>
+    </div>
+
+    <div class="card" style="grid-column: span 2;">
+      <h3>All Products</h3>
+      <button class="btn secondary" onclick="listProducts()" style="margin-bottom:1rem">Refresh</button>
+      <div id="products-table"><div class="empty-state">Click Refresh to load products.</div></div>
+    </div>
+
+    <div class="card" style="grid-column: span 2;">
+      <h3>Bulk Create Products (Client Streaming demo)</h3>
+      <div class="form-row">
+        <label>Number of products to generate</label>
+        <input id="bulk-count" type="number" value="10" min="1" max="1000" />
+      </div>
+      <button class="btn success" onclick="bulkCreate()">Bulk Create</button>
+      <div id="bulk-result" class="result-box" style="display:none"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===================== ORDERS TAB ===================== -->
+<div id="tab-orders" class="tab-content">
+  <h2>Orders</h2>
+  <div class="grid-2">
+
+    <div class="card">
+      <h3>Place Order</h3>
+      <div class="form-row"><label>Product ID</label><input id="o-pid" type="number" value="1" /></div>
+      <div class="form-row"><label>Quantity</label><input id="o-qty" type="number" value="2" /></div>
+      <button class="btn" onclick="placeOrder()">Place Order</button>
+      <div id="order-result" class="result-box" style="display:none"></div>
+    </div>
+
+    <div class="card">
+      <h3>Get Order by ID</h3>
+      <div class="form-row"><label>Order ID</label><input id="get-order-id" type="number" value="1" /></div>
+      <button class="btn" onclick="getOrder()">Fetch Order</button>
+      <div id="get-order-result" class="result-box" style="display:none"></div>
+    </div>
+
+    <div class="card" style="grid-column: span 2;">
+      <h3>All Orders</h3>
+      <button class="btn secondary" onclick="listOrders()" style="margin-bottom:1rem">Refresh</button>
+      <div id="orders-table"><div class="empty-state">Click Refresh to load orders.</div></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===================== INVENTORY TAB ===================== -->
+<div id="tab-inventory" class="tab-content">
+  <h2>Inventory</h2>
+  <div class="grid-2">
+
+    <div class="card">
+      <h3>Check Inventory for Product</h3>
+      <div class="form-row"><label>Product ID</label><input id="inv-pid" type="number" value="1" /></div>
+      <button class="btn" onclick="checkInventory()">Check</button>
+      <div id="inv-result" class="result-box" style="display:none"></div>
+    </div>
+
+    <div class="card">
+      <h3>Update Stock</h3>
+      <div class="form-row"><label>Product ID</label><input id="inv-upd-pid" type="number" value="1" /></div>
+      <div class="form-row"><label>New Stock Quantity</label><input id="inv-upd-qty" type="number" value="100" /></div>
+      <button class="btn" onclick="updateStock()">Update Stock</button>
+      <div id="inv-upd-result" class="result-box" style="display:none"></div>
+    </div>
+
+    <div class="card" style="grid-column: span 2;">
+      <h3>Full Inventory</h3>
+      <button class="btn secondary" onclick="listInventory()" style="margin-bottom:1rem">Refresh</button>
+      <div id="inventory-table"><div class="empty-state">Click Refresh to load inventory.</div></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===================== DASHBOARD TAB ===================== -->
+<div id="tab-dashboard" class="tab-content">
+  <h2>Live Dashboard  <small style="font-size:0.75rem;color:var(--muted)">(Server-Sent Events → gRPC Server Stream)</small></h2>
+  <div class="stream-controls">
+    <button class="btn success" id="btn-start-stream" onclick="startStream()">Start Stream</button>
+    <button class="btn danger"  id="btn-stop-stream" onclick="stopStream()" disabled>Stop Stream</button>
+    <button class="btn secondary" onclick="clearFeed()">Clear</button>
+    <span id="stream-status" style="font-size:0.8rem;color:var(--muted)">Idle</span>
+  </div>
+  <div id="stream-feed"><div class="empty-state">Press Start Stream to connect to the live analytics feed.</div></div>
+</div>
+
+<!-- ===================== BENCHMARK TAB ===================== -->
+<div id="tab-benchmark" class="tab-content">
+  <h2>Benchmark  <small style="font-size:0.75rem;color:var(--muted)">(REST vs gRPC)</small></h2>
+  <div class="card" style="max-width:600px">
+    <div class="form-row">
+      <label>Calls per protocol</label>
+      <input id="bench-n" type="number" value="20" min="1" max="200" />
+    </div>
+    <button class="btn" onclick="runBenchmark()">Run Benchmark</button>
+    <div id="bench-results" style="margin-top:1.5rem">
+      <div class="bench-row">
+        <span class="bench-label">REST avg</span>
+        <div class="bench-bar-wrap"><div class="bench-bar rest" id="bar-rest" style="width:0%"></div></div>
+        <span class="bench-time" id="time-rest">—</span>
+      </div>
+      <div class="bench-row">
+        <span class="bench-label">gRPC avg</span>
+        <div class="bench-bar-wrap"><div class="bench-bar grpc" id="bar-grpc" style="width:0%"></div></div>
+        <span class="bench-time" id="time-grpc">—</span>
+      </div>
+      <div id="bench-summary" style="margin-top:1rem;font-size:0.85rem;color:var(--muted)"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── helpers ────────────────────────────────────────────────────────────────
+
+function gw() {
+  return document.getElementById('gateway-url').value.replace(/\/$/, '');
+}
+
+function showTab(name) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  event.target.classList.add('active');
+}
+
+function setResult(id, data, isError) {
+  const el = document.getElementById(id);
+  el.style.display = 'block';
+  el.className = 'result-box' + (isError ? ' error' : '');
+  el.textContent = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
+}
+
+async function apiFetch(path, opts = {}) {
+  const res = await fetch(gw() + path, {
+    headers: { 'Content-Type': 'application/json' },
+    ...opts,
+  });
+  if (!res.ok) {
+    const txt = await res.text();
+    throw new Error(`HTTP ${res.status}: ${txt}`);
+  }
+  return res.json();
+}
+
+function renderTable(containerId, rows, columns) {
+  if (!rows || rows.length === 0) {
+    document.getElementById(containerId).innerHTML = '<div class="empty-state">No records found.</div>';
+    return;
+  }
+  const head = columns.map(c => `<th>${c.label}</th>`).join('');
+  const body = rows.map(r =>
+    '<tr>' + columns.map(c => {
+      let v = r[c.key] ?? '—';
+      if (c.badge) {
+        v = `<span class="badge-status ${v}">${v}</span>`;
+      }
+      return `<td>${v}</td>`;
+    }).join('') + '</tr>'
+  ).join('');
+  document.getElementById(containerId).innerHTML =
+    `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+}
+
+// ─── products ───────────────────────────────────────────────────────────────
+
+async function getProduct() {
+  const id = document.getElementById('get-product-id').value;
+  try {
+    const data = await apiFetch(`/products/${id}`);
+    setResult('get-product-result', data, false);
+  } catch (e) {
+    setResult('get-product-result', e.message, true);
+  }
+}
+
+async function createProduct() {
+  const body = {
+    name:  document.getElementById('cp-name').value,
+    price: parseFloat(document.getElementById('cp-price').value),
+    stock: parseInt(document.getElementById('cp-stock').value),
+  };
+  try {
+    const data = await apiFetch('/products', { method: 'POST', body: JSON.stringify(body) });
+    setResult('create-product-result', data, false);
+    listProducts();
+  } catch (e) {
+    setResult('create-product-result', e.message, true);
+  }
+}
+
+async function listProducts() {
+  try {
+    const data = await apiFetch('/products');
+    renderTable('products-table', data.products || data, [
+      { key: 'id',    label: 'ID' },
+      { key: 'name',  label: 'Name' },
+      { key: 'price', label: 'Price ($)' },
+      { key: 'stock', label: 'Stock' },
+    ]);
+  } catch (e) {
+    document.getElementById('products-table').innerHTML =
+      `<div class="empty-state" style="color:var(--danger)">${e.message}</div>`;
+  }
+}
+
+async function bulkCreate() {
+  const n = parseInt(document.getElementById('bulk-count').value) || 10;
+  const products = Array.from({ length: n }, (_, i) => ({
+    name:  `Bulk Product ${Date.now()}-${i}`,
+    price: +(Math.random() * 500 + 5).toFixed(2),
+    stock: Math.floor(Math.random() * 200 + 1),
+  }));
+  try {
+    const data = await apiFetch('/products/bulk', {
+      method: 'POST',
+      body: JSON.stringify({ products }),
+    });
+    setResult('bulk-result', data, false);
+    listProducts();
+  } catch (e) {
+    setResult('bulk-result', e.message, true);
+  }
+}
+
+// ─── orders ─────────────────────────────────────────────────────────────────
+
+async function placeOrder() {
+  const body = {
+    product_id: parseInt(document.getElementById('o-pid').value),
+    quantity:   parseInt(document.getElementById('o-qty').value),
+  };
+  try {
+    const data = await apiFetch('/orders', { method: 'POST', body: JSON.stringify(body) });
+    setResult('order-result', data, false);
+    listOrders();
+  } catch (e) {
+    setResult('order-result', e.message, true);
+  }
+}
+
+async function getOrder() {
+  const id = document.getElementById('get-order-id').value;
+  try {
+    const data = await apiFetch(`/orders/${id}`);
+    setResult('get-order-result', data, false);
+  } catch (e) {
+    setResult('get-order-result', e.message, true);
+  }
+}
+
+async function listOrders() {
+  try {
+    const data = await apiFetch('/orders');
+    renderTable('orders-table', data.orders || data, [
+      { key: 'id',         label: 'ID' },
+      { key: 'product_id', label: 'Product ID' },
+      { key: 'quantity',   label: 'Qty' },
+      { key: 'total',      label: 'Total ($)' },
+      { key: 'status',     label: 'Status', badge: true },
+    ]);
+  } catch (e) {
+    document.getElementById('orders-table').innerHTML =
+      `<div class="empty-state" style="color:var(--danger)">${e.message}</div>`;
+  }
+}
+
+// ─── inventory ──────────────────────────────────────────────────────────────
+
+async function checkInventory() {
+  const id = document.getElementById('inv-pid').value;
+  try {
+    const data = await apiFetch(`/inventory/${id}`);
+    setResult('inv-result', data, false);
+  } catch (e) {
+    setResult('inv-result', e.message, true);
+  }
+}
+
+async function updateStock() {
+  const pid = document.getElementById('inv-upd-pid').value;
+  const qty = parseInt(document.getElementById('inv-upd-qty').value);
+  try {
+    const data = await apiFetch(`/inventory/${pid}`, {
+      method: 'PUT',
+      body: JSON.stringify({ stock: qty }),
+    });
+    setResult('inv-upd-result', data, false);
+    listInventory();
+  } catch (e) {
+    setResult('inv-upd-result', e.message, true);
+  }
+}
+
+async function listInventory() {
+  try {
+    const data = await apiFetch('/inventory');
+    renderTable('inventory-table', data.inventory || data, [
+      { key: 'product_id',   label: 'Product ID' },
+      { key: 'product_name', label: 'Product' },
+      { key: 'stock',        label: 'Stock' },
+      { key: 'reserved',     label: 'Reserved' },
+    ]);
+  } catch (e) {
+    document.getElementById('inventory-table').innerHTML =
+      `<div class="empty-state" style="color:var(--danger)">${e.message}</div>`;
+  }
+}
+
+// ─── live dashboard (SSE) ───────────────────────────────────────────────────
+
+let evtSource = null;
+
+function startStream() {
+  if (evtSource) return;
+  const feed = document.getElementById('stream-feed');
+  feed.innerHTML = '';
+  evtSource = new EventSource(gw() + '/stream/dashboard');
+
+  document.getElementById('btn-start-stream').disabled = true;
+  document.getElementById('btn-stop-stream').disabled  = false;
+  document.getElementById('stream-status').innerHTML =
+    '<span class="spinner"></span>Connected';
+
+  evtSource.onmessage = (e) => {
+    let parsed;
+    try { parsed = JSON.parse(e.data); } catch { parsed = { raw: e.data }; }
+    const ts   = new Date().toLocaleTimeString();
+    const type = parsed.event_type || 'event';
+    const pay  = parsed.payload    || JSON.stringify(parsed);
+    const line = document.createElement('div');
+    line.className = 'event-line';
+    line.innerHTML = `<span class="ts">[${ts}]</span> <span class="type">${type}</span> <span class="data">${pay}</span>`;
+    feed.appendChild(line);
+    feed.scrollTop = feed.scrollHeight;
+  };
+
+  evtSource.onerror = () => {
+    document.getElementById('stream-status').textContent = 'Connection error — retrying…';
+  };
+}
+
+function stopStream() {
+  if (evtSource) { evtSource.close(); evtSource = null; }
+  document.getElementById('btn-start-stream').disabled = false;
+  document.getElementById('btn-stop-stream').disabled  = true;
+  document.getElementById('stream-status').textContent = 'Stopped';
+}
+
+function clearFeed() {
+  document.getElementById('stream-feed').innerHTML = '';
+}
+
+// ─── benchmark ──────────────────────────────────────────────────────────────
+
+async function runBenchmark() {
+  const n = parseInt(document.getElementById('bench-n').value) || 20;
+  document.getElementById('bench-summary').textContent = 'Running…';
+
+  try {
+    const data = await apiFetch(`/benchmark?n=${n}`);
+    const restMs = data.rest_avg_ms.toFixed(2);
+    const grpcMs = data.grpc_avg_ms.toFixed(2);
+    const max    = Math.max(data.rest_avg_ms, data.grpc_avg_ms);
+
+    document.getElementById('time-rest').textContent = restMs + ' ms';
+    document.getElementById('time-grpc').textContent = grpcMs + ' ms';
+    document.getElementById('bar-rest').style.width  = (data.rest_avg_ms / max * 100) + '%';
+    document.getElementById('bar-grpc').style.width  = (data.grpc_avg_ms / max * 100) + '%';
+
+    const speedup = (data.rest_avg_ms / data.grpc_avg_ms).toFixed(1);
+    document.getElementById('bench-summary').textContent =
+      `gRPC is ~${speedup}x faster than REST on average over ${n} calls.`;
+  } catch (e) {
+    document.getElementById('bench-summary').textContent = 'Error: ' + e.message;
+  }
+}
+</script>
+
+</body>
+</html>
